@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>HRVBP-HyperNet — Participant Index Scorer</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --bg: #F3F4F1;
+    --card: #FFFFFF;
+    --border: #D8DAD3;
+    --border-strong: #B9BCB2;
+    --text-primary: #1A2420;
+    --text-secondary: #5C6660;
+    --text-muted: #8B948D;
+    --accent: #1F6F63;
+    --accent-bg: #E1F0EC;
+    --success: #3B6D11;
+    --success-bg: #EAF3DE;
+    --warning: #854F0B;
+    --warning-bg: #FAEEDA;
+    --radius: 10px;
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --font-mono: "SF Mono", Consolas, "Liberation Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    margin: 0;
+    padding: 2.5rem 1.5rem 4rem;
+  }
+  .wrap { max-width: 980px; margin: 0 auto; }
+  h1 {
+    font-size: 22px;
+    font-weight: 600;
+    margin: 0 0 4px;
+    letter-spacing: -0.01em;
+  }
+  .sub {
+    font-size: 14px;
+    color: var(--text-secondary);
+    margin: 0 0 28px;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.5rem;
+    margin-bottom: 1.25rem;
+  }
+  #drop {
+    border: 1.5px dashed var(--border-strong);
+    border-radius: var(--radius);
+    padding: 2.5rem 1rem;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease;
+  }
+  #drop:hover, #drop.dragover {
+    border-color: var(--accent);
+    background: var(--accent-bg);
+  }
+  #drop svg { color: var(--text-secondary); margin-bottom: 10px; }
+  #drop p { font-size: 14px; color: var(--text-secondary); margin: 0 0 14px; }
+  button {
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    padding: 9px 18px;
+    border-radius: 8px;
+    border: 1px solid var(--border-strong);
+    background: var(--card);
+    color: var(--text-primary);
+    cursor: pointer;
+    transition: background 0.15s ease;
+  }
+  button:hover { background: var(--bg); }
+  button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  button.primary:hover { background: #185a50; }
+  #status { font-size: 13px; color: var(--text-secondary); margin-top: 12px; min-height: 18px; }
+  #summary {
+    display: none;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
+    margin-bottom: 1.25rem;
+  }
+  .metric {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1rem 1.1rem;
+  }
+  .metric .label { font-size: 12px; color: var(--text-secondary); margin: 0 0 6px; }
+  .metric .value { font-size: 26px; font-weight: 600; margin: 0; font-family: var(--font-mono); }
+  #tablewrap { display: none; overflow-x: auto; border-radius: var(--radius); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th {
+    text-align: left;
+    padding: 10px 12px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    border-bottom: 1.5px solid var(--border-strong);
+    background: var(--bg);
+    position: sticky;
+    top: 0;
+  }
+  td { padding: 9px 12px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  tr:last-child td { border-bottom: none; }
+  .bar-track { width: 60px; height: 6px; background: var(--bg); border-radius: 3px; overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 8px; }
+  .bar-fill { height: 100%; }
+  .muted { color: var(--text-muted); }
+  .notes { color: var(--warning); font-size: 12px; }
+  #dl { display: none; margin-top: 1rem; text-align: right; }
+  .caveat {
+    font-size: 12.5px;
+    color: var(--text-secondary);
+    background: var(--warning-bg);
+    border: 1px solid #EFD9AE;
+    border-radius: var(--radius);
+    padding: 10px 14px;
+    margin-bottom: 1.25rem;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>HRVBP-HyperNet — Participant Index Scorer</h1>
+  <p class="sub">Upload the participant response .xlsx to compute PSS-10 stress, PSQI sleep, and a provisional nutrition index for every participant. Everything runs in your browser — nothing is uploaded anywhere.</p>
+
+  <div class="caveat">
+    Nutrition index, estimated daily kcal, and estimated daily protein are all <strong>provisional</strong>: they're built from whichever FFQ food columns are populated in your sheet, using approximate UK standard-portion nutrition values. Fruit and vegetable items are not included (blank in the source data), so calorie/protein totals will undercount true intake. Replace with your paper's actual formula once available.
+  </div>
+
+  <div class="card">
+    <div id="drop">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      <p>Drop the participant response .xlsx here, or</p>
+      <input type="file" id="file" accept=".xlsx" style="display: none;" />
+      <button id="pick">Choose file</button>
+    </div>
+    <div id="status"></div>
+  </div>
+
+  <div id="summary"></div>
+
+  <div class="card" id="tablewrap" style="display:none;">
+    <div style="display:flex; align-items:center; gap:10px; margin-bottom: 14px;">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--text-secondary); flex-shrink:0;"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input type="text" id="search" placeholder="Search participant ID..." style="flex:1; font-family: inherit; font-size: 13px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text-primary);" />
+      <span id="matchcount" style="font-size: 12px; color: var(--text-secondary); white-space: nowrap;"></span>
+    </div>
+    <div style="max-height: 520px; overflow-y: auto;">
+      <table id="out"></table>
+    </div>
+  </div>
+
+  <div id="dl">
+    <button class="primary" id="xlsxbtn">Download results (.xlsx)</button>
+  </div>
+</div>
+
+<script>
+const dropEl = document.getElementById('drop');
+const fileEl = document.getElementById('file');
+document.getElementById('pick').onclick = () => fileEl.click();
+dropEl.addEventListener('click', (e) => { if (e.target === dropEl || e.target.tagName === 'svg' || e.target.tagName === 'P') fileEl.click(); });
+dropEl.addEventListener('dragover', (e) => { e.preventDefault(); dropEl.classList.add('dragover'); });
+dropEl.addEventListener('dragleave', () => dropEl.classList.remove('dragover'));
+dropEl.addEventListener('drop', (e) => {
+  e.preventDefault();
+  dropEl.classList.remove('dragover');
+  if (e.dataTransfer.files.length) {
+    fileEl.files = e.dataTransfer.files;
+    fileEl.dispatchEvent(new Event('change'));
+  }
+});
+
+const FREQ_MAP = {"not during the past month":0,"less than once a week":1,"once or twice a week":2,"three or more times a week":3};
+const PROBLEM_MAP = {"no problem at all":0,"only a very slight problem":1,"somewhat of a problem":2,"a very big problem":3};
+const QUALITY_MAP = {"very good":0,"fairly good":1,"fairly bad":2,"very bad":3};
+const FREQ_TO_DAY = {"never or less than once a month":0,"1–3 per month":2/30,"once a week":1/7,"2–4 per week":3/7,"5–6 per week":5.5/7,"once a day":1,"2–3 per day":2.5,"4–5 per day":4.5,"6+ per day":6.5};
+const DISC_KW = ["sweet","cake","biscuit","chocolate","ice cream","crisps","sugar","fizzy","pizza","chips","sausage","bacon","wine","beer","spirit"];
+const QUAL_KW = ["fish","chicken","yogurt","egg","cheese","shellfish"];
+const norm = s => s==null ? null : String(s).trim().toLowerCase();
+const normDash = s => s.replace(/[\u2012-\u2015]/g,'–');
+const clamp = (v,lo=0,hi=100) => Math.max(lo, Math.min(hi, v));
+
+function parseClock(value, isBedtime){
+  if (value == null) return null;
+  let s = String(value).trim().toUpperCase();
+  let ampm = null;
+  if (s.includes('PM')){ ampm='PM'; s = s.replace('PM','').trim(); }
+  else if (s.includes('AM')){ ampm='AM'; s = s.replace('AM','').trim(); }
+  s = s.replace(':', '.');
+  let hour, minute;
+  if (s.includes('.')){
+    const parts = s.split('.');
+    hour = parseInt(parts[0], 10);
+    const mDigits = (parts[1]||'').replace(/[^0-9]/g,'');
+    minute = mDigits ? parseInt(mDigits.padEnd(2,'0').slice(0,2), 10) : 0;
+  } else {
+    hour = parseInt(s.replace(/[^0-9]/g,'') || '0', 10);
+    minute = 0;
+  }
+  if (ampm === null){
+    ampm = isBedtime ? (hour <= 5 ? 'AM' : 'PM') : (hour === 12 ? 'PM' : 'AM');
+  }
+  let h24 = ampm === 'AM' ? (hour === 12 ? 0 : hour) : (hour === 12 ? 12 : hour + 12);
+  return h24 + minute/60;
+}
+
+function scorePSS(items){
+  if (items.some(v => v == null)) return null;
+  const rev = new Set([4,5,7,8]);
+  let total = 0;
+  items.forEach((v,i) => { let x = Number(v); if (rev.has(i+1)) x = 4-x; total += x; });
+  const cat = total<=13 ? 'Low stress' : total<=26 ? 'Moderate stress' : 'High stress';
+  return {total, cat, index: Math.round((100 - (total/40)*100)*10)/10};
+}
+
+function scorePSQI(d){
+  const quality = QUALITY_MAP[norm(d.quality)];
+  const q5a = FREQ_MAP[norm(d.q5a)];
+  const req = [quality, d.q2min, d.hoursSlept, d.bedtime, d.waketime, q5a, FREQ_MAP[norm(d.med)], FREQ_MAP[norm(d.trouble)], PROBLEM_MAP[norm(d.problem)]];
+  if (req.some(v => v == null || Number.isNaN(v))) return null;
+  const disturb = ['q5b','q5c','q5d','q5e','q5f','q5g','q5h','q5i','q5j'].map(k => FREQ_MAP[norm(d[k])] ?? 0);
+  const c1 = quality;
+  const q2band = d.q2min<=15?0:d.q2min<=30?1:d.q2min<=60?2:3;
+  const latSum = q2band + q5a;
+  const c2 = latSum===0?0:latSum<=2?1:latSum<=4?2:3;
+  const c3 = d.hoursSlept>7?0:d.hoursSlept>6?1:d.hoursSlept>5?2:3;
+  const tib = ((d.waketime - d.bedtime)%24+24)%24;
+  const eff = tib>0 ? (d.hoursSlept/tib)*100 : 0;
+  const c4 = eff>85?0:eff>=75?1:eff>=65?2:3;
+  const dsum = disturb.reduce((a,b)=>a+b,0);
+  const c5 = dsum===0?0:dsum<=9?1:dsum<=18?2:3;
+  const c6 = FREQ_MAP[norm(d.med)];
+  const ddsum = FREQ_MAP[norm(d.trouble)] + PROBLEM_MAP[norm(d.problem)];
+  const c7 = ddsum===0?0:ddsum<=2?1:ddsum<=4?2:3;
+  const global = c1+c2+c3+c4+c5+c6+c7;
+  const cat = global<=5 ? 'Good sleeper' : 'Poor sleeper';
+  return {global, cat, index: Math.round((100-(global/21)*100)*10)/10};
+}
+
+function scoreNutrition(foodMap){
+  let disc=0, qual=0, n=0;
+  for (const [header, raw] of Object.entries(foodMap)){
+    if (raw == null) continue;
+    const key = normDash(norm(raw));
+    if (!(key in FREQ_TO_DAY)) continue;
+    const freq = FREQ_TO_DAY[key];
+    n++;
+    const h = header.toLowerCase();
+    if (DISC_KW.some(k => h.includes(k))) disc += freq;
+    else if (QUAL_KW.some(k => h.includes(k))) qual += freq;
+  }
+  if (n===0) return null;
+  const discScore = clamp(100 - (disc/3)*100);
+  const qualScore = clamp((qual/2)*100);
+  return {index: Math.round((discScore*0.6+qualScore*0.4)*10)/10, n};
+}
+
+function findCol(headers, re){ return headers.findIndex(h => h && re.test(String(h).trim())); }
+
+function scoreBMI(heightCm, weightKg){
+  const h = Number(heightCm), w = Number(weightKg);
+  if (!h || !w || h<=0 || w<=0) return null;
+  const bmi = w / ((h/100)**2);
+  const cat = bmi<18.5 ? 'Underweight' : bmi<25 ? 'Normal weight' : bmi<30 ? 'Overweight' : 'Obese';
+  return {bmi: Math.round(bmi*10)/10, cat};
+}
+
+// Approximate UK standard-portion nutrition data (kcal, protein g) per FFQ serving unit
+const FOOD_NUTRITION = [
+  ["beef",250,26],["pork",280,25],["chicken",200,30],["ham",120,18],["sausages",250,12],
+  ["fish",130,25],["shellfish",90,18],["bread and rolls",90,3],["cream crackers",30,0.6],
+  ["breakfast cereal",110,3],["chips",300,4.5],["white rice",230,4.5],["brown rice",215,5],
+  ["pasta",320,11],["pizza",375,15],["low fat yogurt",90,5],["full fat or greek yogurt",150,6],
+  ["dairy desserts",150,4],["cheese",120,7.5],["eggs",78,6.3],["butter",36,0],
+  ["sweet biscuits, chocolate",75,1],["sweet biscuits, plain",45,0.7],["cakes",250,4],
+  ["buns, pastries",230,4],["ice cream",110,2],["chocolates",105,1.3],["sweets, toffees",55,0],
+  ["sugar added",16,0],["peanuts",145,6],["jam, marmalade",19,0],["tea",5,0.3],
+  ["coffee, instant",10,0.5],["horlicks, ovaltine",130,5],["wine",85,0.1],["beer, lager",90,0.9],
+  ["port, sherry",75,0.1],["spirits",55,0],["fizzy soft drinks",105,0],["pure fruit juice",70,0.8],
+];
+
+function lookupNutrition(header){
+  const h = header.toLowerCase();
+  for (const [key, kcal, protein] of FOOD_NUTRITION){ if (h.includes(key)) return [kcal, protein]; }
+  return null;
+}
+
+function scoreEnergyProtein(foodMap){
+  let kcal=0, protein=0, matched=0;
+  for (const [header, raw] of Object.entries(foodMap)){
+    if (raw == null) continue;
+    const key = normDash(norm(raw));
+    const perDay = FREQ_TO_DAY[key];
+    if (perDay == null) continue;
+    const nutr = lookupNutrition(header);
+    if (!nutr) continue;
+    kcal += perDay * nutr[0];
+    protein += perDay * nutr[1];
+    matched++;
+  }
+  if (matched===0) return null;
+  return {kcal: Math.round(kcal), protein: Math.round(protein*10)/10, n: matched};
+}
+
+function process(headers, rows){
+  const pidCol = headers.indexOf('Participant ID');
+  const heightCol = findCol(headers, /^Height/i);
+  const weightCol = findCol(headers, /^Weight/i);
+  const pssCols = [];
+  for (let q=1; q<=10; q++) pssCols.push(findCol(headers, new RegExp('^PSS Q'+q+'\\b')));
+  const bedCol = findCol(headers, /^PSQI Q1\./);
+  const q2Col = findCol(headers, /^PSQI Q2\./);
+  const wakeCol = findCol(headers, /^PSQI Q3\./);
+  const q4Col = findCol(headers, /^PSQI Q4\./);
+  const q5cols = {};
+  ['a','b','c','d','e','f','g','h','i'].forEach(l => { q5cols[l] = findCol(headers, new RegExp('^PSQI Q5'+l+'\\)')); });
+  q5cols['j'] = headers.findIndex(h => h && /^PSQI Q5j\)/.test(h) && /how often/i.test(h));
+  const q6Col = findCol(headers, /^PSQI Q6\./);
+  const q7Col = findCol(headers, /^PSQI Q7\./);
+  const q8Col = findCol(headers, /^PSQI Q8\./);
+  const q9Col = findCol(headers, /^PSQI Q9\./);
+
+  const usedCols = new Set([pidCol,heightCol,weightCol,...pssCols,bedCol,q2Col,wakeCol,q4Col,...Object.values(q5cols),q6Col,q7Col,q8Col,q9Col]);
+  const foodCols = [];
+  headers.forEach((h,i) => {
+    if (usedCols.has(i) || !h) return;
+    const vals = new Set();
+    for (const row of rows){ const v = row[i]; if (v!=null) vals.add(normDash(norm(v))); }
+    if (vals.size>0 && [...vals].every(v => v in FREQ_TO_DAY)) foodCols.push(i);
+  });
+
+  const results = [];
+  for (const row of rows){
+    const pid = row[pidCol];
+    if (pid == null || pid === '') continue;
+    const notes = [];
+    const bmi = scoreBMI(row[heightCol], row[weightCol]);
+    if (!bmi) notes.push('Height/weight missing');
+    const pss = scorePSS(pssCols.map(c => row[c]));
+    if (!pss) notes.push('PSS incomplete');
+    const psqi = scorePSQI({
+      quality: row[q6Col], q2min: row[q2Col], hoursSlept: row[q4Col],
+      bedtime: parseClock(row[bedCol], true), waketime: parseClock(row[wakeCol], false),
+      q5a: row[q5cols.a], q5b: row[q5cols.b], q5c: row[q5cols.c], q5d: row[q5cols.d],
+      q5e: row[q5cols.e], q5f: row[q5cols.f], q5g: row[q5cols.g], q5h: row[q5cols.h],
+      q5i: row[q5cols.i], q5j: row[q5cols.j], med: row[q7Col], trouble: row[q8Col], problem: row[q9Col],
+    });
+    if (!psqi) notes.push('PSQI incomplete');
+    const foodMap = {};
+    foodCols.forEach(c => { foodMap[headers[c]] = row[c]; });
+    const nutr = scoreNutrition(foodMap);
+    if (!nutr) notes.push('FFQ not answered');
+    const energy = scoreEnergyProtein(foodMap);
+    const idxVals = [pss?.index, psqi?.index, nutr?.index].filter(v => v!=null);
+    const wellness = idxVals.length ? Math.round((idxVals.reduce((a,b)=>a+b,0)/idxVals.length)*10)/10 : null;
+    results.push({pid, bmi, pss, psqi, nutr, energy, wellness, notes: notes.join('; ')});
+  }
+  return results;
+}
+
+function renderSummary(results){
+  const n = results.length;
+  const avg = arr => arr.length ? Math.round((arr.reduce((a,b)=>a+b,0)/arr.length)*10)/10 : '—';
+  const stress = results.map(r=>r.pss?.index).filter(v=>v!=null);
+  const sleep = results.map(r=>r.psqi?.index).filter(v=>v!=null);
+  const nutr = results.map(r=>r.nutr?.index).filter(v=>v!=null);
+  const bmis = results.map(r=>r.bmi?.bmi).filter(v=>v!=null);
+  const cards = [
+    ['Participants', n],
+    ['Avg BMI', avg(bmis)],
+    ['Avg stress index', avg(stress)],
+    ['Avg sleep index', avg(sleep)],
+    ['Avg nutrition index', avg(nutr)],
+  ];
+  const el = document.getElementById('summary');
+  el.style.display = 'grid';
+  el.innerHTML = cards.map(([label,val]) => `<div class="metric"><p class="label">${label}</p><p class="value">${val}</p></div>`).join('');
+}
+
+function bar(val, color, bg){
+  if (val == null) return '<span class="muted">—</span>';
+  return `<span class="bar-track"><span class="bar-fill" style="width:${val}%; background:${color};"></span></span><span style="font-family: var(--font-mono); font-size: 12px;">${val}</span>`;
+}
+
+function highlightMatch(pid, query){
+  if (!query) return pid;
+  const idx = pid.toLowerCase().indexOf(query.toLowerCase());
+  if (idx === -1) return pid;
+  const before = pid.slice(0, idx);
+  const match = pid.slice(idx, idx + query.length);
+  const after = pid.slice(idx + query.length);
+  return `${before}<mark style="background: var(--accent-bg); color: var(--accent); border-radius: 3px; padding: 0 1px;">${match}</mark>${after}`;
+}
+
+function renderTable(results, query){
+  query = query || '';
+  document.getElementById('tablewrap').style.display = 'block';
+  const t = document.getElementById('out');
+  const filtered = query
+    ? results.filter(r => String(r.pid).toLowerCase().includes(query.toLowerCase()))
+    : results;
+  const countEl = document.getElementById('matchcount');
+  countEl.textContent = query ? `${filtered.length} of ${results.length} match` : `${results.length} participants`;
+  let html = '<thead><tr>' +
+    ['Participant','BMI','Category','PSS total','Category','Stress index','PSQI global','Category','Sleep index','Nutrition index','Est. kcal/day','Est. protein g/day','Wellness','Notes'].map(h=>`<th>${h}</th>`).join('') + '</tr></thead><tbody>';
+  if (filtered.length === 0) {
+    html += `<tr><td colspan="14" style="text-align:center; color: var(--text-muted); padding: 24px;">No participant ID matches "${query}"</td></tr>`;
+  }
+  filtered.forEach(r => {
+    html += '<tr>' +
+      `<td>${highlightMatch(String(r.pid), query)}</td>` +
+      `<td>${r.bmi?.bmi ?? '—'}</td>` +
+      `<td>${r.bmi?.cat ?? '—'}</td>` +
+      `<td>${r.pss?.total ?? '—'}</td>` +
+      `<td>${r.pss?.cat ?? '—'}</td>` +
+      `<td>${bar(r.pss?.index, '#378ADD')}</td>` +
+      `<td>${r.psqi?.global ?? '—'}</td>` +
+      `<td>${r.psqi?.cat ?? '—'}</td>` +
+      `<td>${bar(r.psqi?.index, '#639922')}</td>` +
+      `<td>${bar(r.nutr?.index, '#BA7517')}</td>` +
+      `<td>${r.energy?.kcal ?? '—'}</td>` +
+      `<td>${r.energy?.protein ?? '—'}</td>` +
+      `<td style="font-weight:600;">${r.wellness ?? '—'}</td>` +
+      `<td class="notes">${r.notes || ''}</td>` + '</tr>';
+  });
+  t.innerHTML = html + '</tbody>';
+}
+
+let currentResults = [];
+
+document.getElementById('search').addEventListener('input', (e) => {
+  renderTable(currentResults, e.target.value.trim());
+});
+
+fileEl.addEventListener('change', (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  document.getElementById('status').textContent = 'Reading ' + f.name + '...';
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    try {
+      const wb = XLSX.read(ev.target.result, {type:'array'});
+      const sheetName = wb.SheetNames.includes('Form responses 1') ? 'Form responses 1' : wb.SheetNames[0];
+      const ws = wb.Sheets[sheetName];
+      const rows = XLSX.utils.sheet_to_json(ws, {header:1, raw:true, defval:null});
+      const headers = rows[0];
+      const dataRows = rows.slice(1);
+      currentResults = process(headers, dataRows);
+      document.getElementById('status').textContent = 'Processed ' + currentResults.length + ' participants from ' + f.name + ' (sheet: ' + sheetName + ')';
+      document.getElementById('search').value = '';
+      renderSummary(currentResults);
+      renderTable(currentResults, '');
+      document.getElementById('dl').style.display = 'block';
+    } catch (err) {
+      document.getElementById('status').textContent = 'Could not read that file: ' + err.message;
+    }
+  };
+  reader.readAsArrayBuffer(f);
+});
+
+document.getElementById('xlsxbtn').onclick = () => {
+  const header = ['Participant ID','BMI','BMI_category','PSS_total','PSS_category','Stress_index','PSQI_global','PSQI_category','Sleep_index','Nutrition_index','Estimated_kcal_per_day','Estimated_protein_g_per_day','Wellness_score','Notes'];
+  const aoa = [header];
+  currentResults.forEach(r => {
+    aoa.push([r.pid, r.bmi?.bmi??null, r.bmi?.cat??null, r.pss?.total??null, r.pss?.cat??null, r.pss?.index??null, r.psqi?.global??null, r.psqi?.cat??null, r.psqi?.index??null, r.nutr?.index??null, r.energy?.kcal??null, r.energy?.protein??null, r.wellness??null, r.notes||'']);
+  });
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws['!cols'] = header.map(h => ({wch: Math.max(14, h.length+2)}));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Indices');
+  XLSX.writeFile(wb, 'participant_health_indices.xlsx');
+};
+</script>
+</body>
+</html>
